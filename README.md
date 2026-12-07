@@ -52,19 +52,19 @@ NONA turns an Android phone into a low-latency game controller for Windows—sup
 flowchart LR
   subgraph Phone["Android phone"]
     UI["Chrome controller<br/>touch · tilt · gyro<br/>50 Hz state snapshots"]
-    APP["NONA Android app (Kotlin)<br/>InputSession + BluetoothLink"]
+    APP["NONA Android app · Kotlin<br/>InputSession + BluetoothLink"]
   end
   subgraph PC["Windows PC"]
-    COMP["FastAPI companion (server.py)<br/>QR token · schema check · 800 ms watchdog"]
+    COMP["FastAPI companion · server.py<br/>QR token · schema check · 800 ms watchdog"]
     KB["Windows SendInput<br/>keyboard / mouse"]
-    XB["Virtual Xbox 360 pad<br/>(optional vgamepad)"]
-    HID["Windows Bluetooth HID stack<br/>(no PC install)"]
+    XB["Virtual Xbox 360 pad<br/>optional vgamepad"]
+    HID["Windows Bluetooth HID stack<br/>no PC install"]
     GAME(["Game window"])
   end
-  UI -- "LAN WebSocket (WS or local TLS WSS)<br/>full snapshots ≤50 Hz · seq · 100 ms heartbeat" --> COMP
+  UI -->|"LAN WebSocket · WS or local TLS WSS<br/>full snapshots up to 50 Hz · seq · 100 ms heartbeat"| COMP
   COMP --> KB --> GAME
   COMP --> XB --> GAME
-  APP -- "Bluetooth HID reports<br/>8B keyboard + 4B mouse" --> HID --> GAME
+  APP -->|"Bluetooth HID reports<br/>8B keyboard + 4B mouse"| HID --> GAME
 ```
 
 - **Why 50 Hz full-state snapshots beat delta/event encoding over jittery Wi-Fi:** Edge-triggered key-down/key-up streams accumulate permanent state drift if a single release packet is dropped or reordered over wireless LAN—leaving a key held down indefinitely. NONA instead coalesces continuous state into complete snapshots (held buttons + normalized sticks/triggers) at up to 50 Hz (20 ms interval, with button edges dispatched immediately) tagged with a strictly increasing `seq`. Stale/out-of-order packets close the socket cleanly, and any dropped frame self-corrects within one 20 ms tick with zero state drift. Relative camera movement (`pointer.dx/dy`, bounded to `±96`) is consumed once and never replayed.
